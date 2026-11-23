@@ -1,6 +1,7 @@
 <?php
 
 use dokuwiki\Extension\ActionPlugin;
+use dokuwiki\Extension\AuthPlugin;
 use dokuwiki\Extension\EventHandler;
 use dokuwiki\Extension\Event;
 use dokuwiki\plugin\twofactor\Manager;
@@ -49,11 +50,15 @@ class action_plugin_twofactor_resendpwd extends ActionPlugin
     {
         if ($event->data !== 'resendpwd') return;
 
-        global $INPUT;
-        if ($INPUT->has('pwauth')) return; // token phase of the reset, don't interrupt
-        if (!$INPUT->str('login')) return; // no user given yet, don't interrupt
+        /** @var AuthPlugin $auth */
+        global $INPUT, $auth;
+        if (!$auth) return;
 
-        $user = $INPUT->str('login');
+        // token and user name are read like in core, so the plugin checks the user that core resets
+        if (preg_replace('/[^a-f0-9]+/', '', $INPUT->str('pwauth')) !== '') return; // token phase of the reset
+        if (!$INPUT->post->str('login')) return; // no user given yet, don't interrupt
+
+        $user = trim($auth->cleanUser($INPUT->post->str('login')));
         $manager = Manager::getInstance();
         $manager->setUser($user);
 
@@ -97,7 +102,7 @@ class action_plugin_twofactor_resendpwd extends ActionPlugin
 
         // overwrite form defaults, to redo the resendpwd action but with the code supplied
         $form->setHiddenField('do', 'resendpwd');
-        $form->setHiddenField('login', $INPUT->str('login'));
+        $form->setHiddenField('login', $INPUT->post->str('login'));
         $form->setHiddenField('save', 1);
 
 
