@@ -1,12 +1,14 @@
 <?php
 
 use dokuwiki\Extension\ActionPlugin;
+use dokuwiki\Extension\AuthPlugin;
 use dokuwiki\Extension\EventHandler;
 use dokuwiki\Extension\Event;
 use dokuwiki\Ip;
 use dokuwiki\JWT;
 use dokuwiki\plugin\twofactor\Manager;
 use dokuwiki\plugin\twofactor\Provider;
+use dokuwiki\plugin\twofactor\Settings;
 
 /**
  * DokuWiki Plugin twofactor (Action Component)
@@ -21,6 +23,11 @@ class action_plugin_twofactor_login extends ActionPlugin
      * Name of the cookie that marks a browser as authenticated with the second factor
      */
     public const TWOFACTOR_COOKIE = '2FA' . DOKU_COOKIE;
+
+    /**
+     * Seconds a 2fa cookie stays valid after the code was entered
+     */
+    public const COOKIE_LIFETIME = 60 * 60 * 24 * 30 * 3;
 
     /** @inheritDoc */
     public function register(EventHandler $controller)
@@ -48,6 +55,14 @@ class action_plugin_twofactor_login extends ActionPlugin
             'BEFORE',
             $this,
             'handleInitDone'
+        );
+
+        // invalidate the 2fa cookies on password change
+        $controller->register_hook(
+            'AUTH_USER_CHANGE',
+            'AFTER',
+            $this,
+            'handleUserChange'
         );
     }
 
@@ -157,6 +172,25 @@ class action_plugin_twofactor_login extends ActionPlugin
     }
 
     /**
+     * Invalidate all 2fa cookies of a user whose password was changed
+     *
+     * @param Event $event
+     */
+    public function handleUserChange(Event $event)
+    {
+        /** @var AuthPlugin $auth */
+        global $auth;
+
+        if ($event->data['type'] !== 'modify') return;
+        if (empty($event->data['params'][1]['pass'])) return;
+        if (!$event->data['modification_result']) return;
+        if (plugin_load('helper', 'attribute') === null) return;
+
+        $user = $auth->cleanUser($event->data['params'][0]);
+        (new Settings('twofactor', $user))->delete('cookiekey');
+    }
+
+    /**
      * Check if the user has passed the second factor or comes from a trusted network
      *
      * @return bool
@@ -171,11 +205,12 @@ class action_plugin_twofactor_login extends ActionPlugin
         if (!isset($_COOKIE[self::TWOFACTOR_COOKIE])) return false;
         $data = unserialize(base64_decode($_COOKIE[self::TWOFACTOR_COOKIE]), ['allowed_classes' => false]);
         if (!is_array($data)) return false;
-        list($providerID, $hash,) = $data;
+        [$providerID, $hash, $issued] = $data;
+        if (!is_int($issued) || $issued > time() || $issued < time() - self::COOKIE_LIFETIME) return false;
 
         try {
             $provider = (Manager::getInstance())->getUserProvider($providerID);
-            if ($this->cookieHash($provider) !== $hash) return false;
+            if ($this->cookieHash($provider, $issued) !== $hash) return false;
             return true;
         } catch (Exception) {
             return false;
@@ -234,10 +269,11 @@ class action_plugin_twofactor_login extends ActionPlugin
 
         $provider = (Manager::getInstance())->getUserProvider($providerID);
 
-        $hash = $this->cookieHash($provider);
-        $data = base64_encode(serialize([$providerID, $hash, time()]));
+        $issued = time();
+        $hash = $this->cookieHash($provider, $issued);
+        $data = base64_encode(serialize([$providerID, $hash, $issued]));
         $cookieDir = empty($conf['cookiedir']) ? DOKU_REL : $conf['cookiedir'];
-        $time = $sticky ? (time() + 60 * 60 * 24 * 30 * 3) : 0;
+        $time = $sticky ? ($issued + self::COOKIE_LIFETIME) : 0;
         setcookie(self::TWOFACTOR_COOKIE, $data, [
             'expires' => $time,
             'path' => $cookieDir,
@@ -253,16 +289,20 @@ class action_plugin_twofactor_login extends ActionPlugin
      * Create a hash that validates the cookie
      *
      * @param Provider $provider
+     * @param int $issued time when the code was entered
      * @return string
      */
-    protected function cookieHash($provider)
+    protected function cookieHash($provider, $issued)
     {
+        $manager = Manager::getInstance();
         return sha1(implode("\n", [
             $provider->getProviderID(),
-            (Manager::getInstance())->getUser(),
+            $manager->getUser(),
+            $manager->getCookieKey(),
+            $issued,
             $provider->getSecret(),
             $this->getConf("useinternaluid") ? auth_browseruid() : $_SERVER['HTTP_USER_AGENT'],
-            auth_cookiesalt(false, true),
+            auth_cookiesalt(!$this->isSticky(), true), // bind non-sticky cookies to the session, like core
         ]));
     }
 

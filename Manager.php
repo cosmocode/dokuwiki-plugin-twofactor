@@ -204,6 +204,24 @@ class Manager extends Plugin
     }
 
     /**
+     * Get the random key that is part of all 2fa cookies of the user
+     *
+     * Deleting the key from the user's settings invalidates all 2fa cookies of the user.
+     *
+     * @return string
+     */
+    public function getCookieKey()
+    {
+        $settings = new Settings('twofactor', $this->getUser());
+        $key = $settings->get('cookiekey');
+        if (!$key) {
+            $key = bin2hex(random_bytes(16));
+            $settings->set('cookiekey', $key);
+        }
+        return $key;
+    }
+
+    /**
      * Get all available providers, initialized for the user
      *
      * @return Provider[] keyed by provider ID
