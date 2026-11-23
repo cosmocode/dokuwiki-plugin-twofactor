@@ -7,12 +7,12 @@ use dokuwiki\Extension\Plugin;
 use dokuwiki\Form\Form;
 
 /**
- * Manages the child plugins etc.
+ * Access to the 2fa providers and the 2fa state of the current user
  */
 class Manager extends Plugin
 {
     /**
-     * Generally all our actions should run before all other plugins
+     * Event priority that runs the 2fa handlers before the handlers of other plugins
      */
     public const EVENT_PRIORITY = -5000;
 
@@ -26,23 +26,23 @@ class Manager extends Plugin
      */
     public const LOCK_TIME = 300;
 
-    /** @var Manager */
+    /** @var Manager|null the singleton instance */
     protected static $instance;
 
-    /** @var bool */
+    /** @var bool true when the attribute plugin and at least one provider are available */
     protected $ready = false;
 
-    /** @var Provider[] */
+    /** @var Provider[] registered providers, keyed by provider ID */
     protected $providers;
 
-    /** @var bool */
+    /** @var bool true after the providers were initialized for the user */
     protected $providersInitialized;
 
-    /** @var string */
+    /** @var string login of the user the 2fa state is handled for */
     protected $user;
 
     /**
-     * Constructor
+     * Load the providers and check the requirements
      */
     protected function __construct()
     {
@@ -62,7 +62,8 @@ class Manager extends Plugin
     }
 
     /**
-     * This is not a conventional class, plugin name can't be determined automatically
+     * Return the plugin name, because the class name does not follow the plugin naming scheme
+     *
      * @inheritdoc
      */
     public function getPluginName()
@@ -92,7 +93,7 @@ class Manager extends Plugin
     }
 
     /**
-     * Is the plugin ready to be used?
+     * Check if 2fa can be used: the requirements are met and a user is known
      *
      * @return bool
      */
@@ -109,7 +110,7 @@ class Manager extends Plugin
     }
 
     /**
-     * Is a 2fa login required?
+     * Check if the user must use 2fa
      *
      * @return bool
      */
@@ -130,9 +131,12 @@ class Manager extends Plugin
     }
 
     /**
-     * Convenience method to get current user
+     * Get the user the 2fa state is handled for
+     *
+     * Defaults to the logged in user.
      *
      * @return string
+     * @throws \RuntimeException when no user is known
      */
     public function getUser()
     {
@@ -150,7 +154,10 @@ class Manager extends Plugin
     /**
      * Set the current user
      *
-     * This is only needed when running 2fa actions for a non-logged-in user (e.g. during password reset)
+     * This is only needed for users who are not logged in, e.g. during password reset.
+     *
+     * @param string $user
+     * @throws \RuntimeException when a user is already set
      */
     public function setUser($user)
     {
@@ -163,15 +170,13 @@ class Manager extends Plugin
     /**
      * Get or set the user opt-out state
      *
-     * true: user opted out
-     * false: user did not opt out
+     * Outside of the opt-out mode, users cannot opt out and the state is always false.
      *
-     * @param bool|null $set
-     * @return bool
+     * @param bool|null $set the new state, null to only read the state
+     * @return bool true if the user opted out
      */
     public function userOptOutState($set = null)
     {
-        // is optout allowed?
         if ($this->getConf('optinout') !== 'optout') return false;
 
         $settings = new Settings('twofactor', $this->getUser());
@@ -190,16 +195,16 @@ class Manager extends Plugin
     }
 
     /**
-     * Get all available providers
+     * Get all available providers, initialized for the user
      *
-     * @return Provider[]
+     * @return Provider[] keyed by provider ID
      */
     public function getAllProviders()
     {
         $user = $this->getUser();
 
         if (!$this->providersInitialized) {
-            // initialize providers with user and ensure the ID is correct
+            // key the providers by their real ID and initialize them for the user
             foreach ($this->providers as $providerID => $provider) {
                 if ($providerID !== $provider->getProviderID()) {
                     $this->providers[$provider->getProviderID()] = $provider;
@@ -214,10 +219,10 @@ class Manager extends Plugin
     }
 
     /**
-     * Get all providers that have been already set up by the user
+     * Get all providers the user has set up
      *
-     * @param bool $configured when set to false, all providers NOT configured are returned
-     * @return Provider[]
+     * @param bool $configured false to get the providers the user has not set up yet
+     * @return Provider[] keyed by provider ID
      */
     public function getUserProviders($configured = true)
     {
@@ -231,11 +236,11 @@ class Manager extends Plugin
     }
 
     /**
-     * Get the instance of the given provider
+     * Get a provider the user has set up
      *
      * @param string $providerID
      * @return Provider
-     * @throws \Exception
+     * @throws \Exception when the user has not set up this provider
      */
     public function getUserProvider($providerID)
     {
@@ -245,11 +250,11 @@ class Manager extends Plugin
     }
 
     /**
-     * Get the user's default provider if any
+     * Get the user's default provider
      *
-     * Autoupdates the apropriate setting
+     * When the stored default is not set up, the first set up provider becomes the new default.
      *
-     * @return Provider|null
+     * @return Provider|null null when the user has not set up any provider
      */
     public function getUserDefaultProvider()
     {
@@ -258,7 +263,6 @@ class Manager extends Plugin
         $providers = $this->getUserProviders();
 
         if (isset($providers[$default])) return $providers[$default];
-        // still here? no valid setting. Use first available one
         $first = array_shift($providers);
         if ($first !== null) {
             $this->setUserDefaultProvider($first);
@@ -279,9 +283,9 @@ class Manager extends Plugin
     }
 
     /**
-     * Load all available provider classes
+     * Collect the providers that register with the PLUGIN_TWOFACTOR_PROVIDER_REGISTER event
      *
-     * @return Provider[];
+     * @return Provider[] keyed by provider ID
      */
     protected function loadProviders()
     {
@@ -331,7 +335,7 @@ class Manager extends Plugin
      *
      * Calling this will generate a new code and transmit it.
      *
-     * @param string $providerID
+     * @param string $providerID the provider to use, the default provider if the user has not set it up
      * @return Form
      */
     public function getCodeForm($providerID)
@@ -340,7 +344,7 @@ class Manager extends Plugin
 
         $providers = $this->getUserProviders();
         $provider = $providers[$providerID] ?? $this->getUserDefaultProvider();
-        // remove current provider from list
+        // the other providers are offered as alternatives
         unset($providers[$provider->getProviderID()]);
 
         $form = new Form(['method' => 'POST']);

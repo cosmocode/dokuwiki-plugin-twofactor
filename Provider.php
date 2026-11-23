@@ -14,10 +14,10 @@ use dokuwiki\Utf8\PhpString;
  */
 abstract class Provider extends ActionPlugin
 {
-    /** @var Settings */
+    /** @var Settings settings of this provider for the user */
     protected $settings;
 
-    /** @var string */
+    /** @var string cached result of getProviderID() */
     protected $providerID;
 
     /** @inheritdoc */
@@ -29,7 +29,7 @@ abstract class Provider extends ActionPlugin
             $this,
             'registerSelf',
             null,
-            Manager::EVENT_PRIORITY - 1 // providers first
+            Manager::EVENT_PRIORITY - 1 // register before other handlers of this event run
         );
     }
 
@@ -45,8 +45,9 @@ abstract class Provider extends ActionPlugin
     }
 
     /**
-     * Initializes the provider for the given user
-     * @param string $user Current user
+     * Initialize the provider for the given user
+     *
+     * @param string $user login of the user
      */
     public function init($user)
     {
@@ -56,8 +57,10 @@ abstract class Provider extends ActionPlugin
     // region Introspection methods
 
     /**
-     * The user data for the current user
+     * Get the auth backend data of the user
+     *
      * @return array (user=>'login', name=>'full name', mail=>'user@example.com', grps=>['group1', 'group2',...])
+     * @throws \RuntimeException when the auth backend has no data for the user
      */
     public function getUserData()
     {
@@ -71,9 +74,9 @@ abstract class Provider extends ActionPlugin
     }
 
     /**
-     * The ID of this provider
+     * Get the ID of this provider
      *
-     * @return string
+     * @return string the plugin name
      */
     public function getProviderID()
     {
@@ -85,7 +88,7 @@ abstract class Provider extends ActionPlugin
     }
 
     /**
-     * Pretty Label for this provider
+     * Get the name of this provider as shown to users
      *
      * @return string
      */
@@ -98,7 +101,7 @@ abstract class Provider extends ActionPlugin
     // region Configuration methods
 
     /**
-     * Clear all settings
+     * Remove all settings of this provider for the user
      */
     public function reset()
     {
@@ -106,8 +109,7 @@ abstract class Provider extends ActionPlugin
     }
 
     /**
-     * Has this provider been fully configured and verified by the user and thus can be used
-     * for authentication?
+     * Check if the user has set up and verified this provider, so it can be used for login
      *
      * @return bool
      */
@@ -118,8 +120,7 @@ abstract class Provider extends ActionPlugin
      *
      * This method should add the needed form elements to (re)configure the provider.
      * The contents of the form may change depending on the current settings.
-     *
-     * No submit button should be added - this is handled by the main plugin.
+     * The main plugin adds the submit button.
      *
      * @param Form $form The initial form to add elements to
      * @return Form
@@ -127,7 +128,7 @@ abstract class Provider extends ActionPlugin
     abstract public function renderProfileForm(Form $form);
 
     /**
-     * Handle any input data
+     * Process the submitted profile form
      *
      * @return void
      */
@@ -154,7 +155,7 @@ abstract class Provider extends ActionPlugin
     /**
      * Get the secret for this provider
      *
-     * @return string
+     * @return string|null null when no secret is set
      */
     public function getSecret()
     {
@@ -162,10 +163,10 @@ abstract class Provider extends ActionPlugin
     }
 
     /**
-     * Generate an auth code
+     * Get the code for the current time slice
      *
      * @return string
-     * @throws \Exception when no code can be created
+     * @throws \Exception when the provider has no secret
      */
     public function generateCode()
     {
@@ -182,7 +183,7 @@ abstract class Provider extends ActionPlugin
      * Each code is accepted only once. Codes from the time step of the last accepted code or earlier are rejected.
      *
      * @param string $code
-     * @param bool $usermessage should a message about the failed code be shown to the user?
+     * @param bool $usermessage show a message to the user when the code is wrong
      * @return bool
      * @throws \RuntimeException when the provider has no secret
      */
@@ -206,10 +207,9 @@ abstract class Provider extends ActionPlugin
     }
 
     /**
-     * The tolerance to be used when verifying codes
+     * Get the number of accepted 30 second time slices before and after the current one
      *
-     * This is the allowed time drift in 30 second units (8 means 4 minutes before or after)
-     * Different providers may want to use different tolerances by overriding this method.
+     * Providers can override this method to allow more or less time drift. A value of 8 means 4 minutes.
      *
      * @return int
      */
@@ -219,14 +219,13 @@ abstract class Provider extends ActionPlugin
     }
 
     /**
-     * Transmits the code to the user
+     * Send the code to the user
      *
-     * If a provider does not transmit anything (eg. TOTP) simply
-     * return the message.
+     * Providers that do not send codes, like TOTP apps, only return the message.
      *
      * @param string $code The code to transmit
      * @return string Informational message for the user
-     * @throw \Exception when the message can't be sent
+     * @throws \Exception when the message can't be sent
      */
     abstract public function transmitMessage($code);
 

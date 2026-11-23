@@ -9,12 +9,13 @@ use dokuwiki\Menu\Item\Profile;
  */
 class MenuItem extends Profile
 {
-    /** @inheritdoc */
+    /**
+     * @param string $label the label, the core profile label with "(2FA)" if empty
+     */
     public function __construct($label = '')
     {
         parent::__construct();
 
-        // Borrow the Profile  language construct.
         global $lang;
         $this->label = $label ?: $lang['btn_profile'] . ' (2FA)';
     }

@@ -6,9 +6,7 @@ use dokuwiki\plugin\twofactor\Manager;
 use dokuwiki\plugin\twofactor\Settings;
 
 /**
- *  Twofactor Manager
- *
- *  Allows to reset a user's twofactor data
+ * Admin page to list the users with 2fa settings and to reset these settings
  */
 class admin_plugin_twofactor extends AdminPlugin
 {
@@ -18,11 +16,11 @@ class admin_plugin_twofactor extends AdminPlugin
     protected $start = 0;
     /** @var int number of users to list on one page */
     protected $pagesize = 20;
-    /** @var Manager */
+    /** @var Manager the 2fa manager */
     protected $manager;
 
     /**
-     * Constructor
+     * Read the filter and paging input
      */
     public function __construct()
     {
@@ -143,11 +141,11 @@ class admin_plugin_twofactor extends AdminPlugin
     }
 
     /**
-     * Add
+     * Add a table row for a user to the given form
      *
      * @param Form $form
-     * @param $user
-     * @param $userinfo
+     * @param string $user login of the user
+     * @param array $userinfo data of the user from the auth backend
      * @return Form
      */
     protected function addTableUser(Form $form, $user, $userinfo)
@@ -186,19 +184,15 @@ class admin_plugin_twofactor extends AdminPlugin
         $form->addTagOpen('td')->attr('colspan', '4');
         $form->addTagOpen('div')->addClass('pagination');
 
-        // start
         $btn = $form->addButton('start', $this->getLang('start'))->val('0');
         if ($start <= 0) $btn->attr('disabled', 'disabled');
 
-        // prev
         $btn = $form->addButton('start', $this->getLang('prev'))->val($start - $pagesize);
         if ($start - $pagesize < 0) $btn->attr('disabled', 'disabled');
 
-        // next
         $btn = $form->addButton('start', $this->getLang('next'))->val($start + $pagesize);
         if ($start + $pagesize >= $usercount) $btn->attr('disabled', 'disabled');
 
-        // last
         $btn = $form->addButton('start', $this->getLang('last'))->val($usercount - $pagesize);
         if ($usercount - $pagesize <= 0) $btn->attr('disabled', 'disabled');
         if ($usercount - $pagesize == $start) $btn->attr('disabled', 'disabled');
@@ -211,10 +205,10 @@ class admin_plugin_twofactor extends AdminPlugin
     }
 
     /**
-     * Get the filtered users that have a twofactor provider set
+     * Get the filtered users that have 2fa settings
      *
-     * @param array $filter
-     * @return array
+     * @param array $filter search string for each user data field
+     * @return array (user => userdata)
      */
     protected function getUserData($filter)
     {
@@ -226,7 +220,7 @@ class admin_plugin_twofactor extends AdminPlugin
      * Apply the given filters and return user details
      *
      * @param string[] $users simple list of user names
-     * @param array $filter
+     * @param array $filter search string for each user data field
      * @return array (user => userdata)
      */
     protected function applyFilter($users, $filter)

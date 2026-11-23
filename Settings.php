@@ -3,24 +3,25 @@
 namespace dokuwiki\plugin\twofactor;
 
 /**
- * Encapsulate the attribute plugin for per user/provider storage
+ * Storage for each user and module, based on the attribute plugin
  *
  * @todo maybe do our own settings saving with backwards compatibility to attribute?
  */
 class Settings
 {
-    /** @var \helper_plugin_attribute */
+    /** @var \helper_plugin_attribute the storage backend */
     protected $attribute;
 
-    /** @var string Identifier of the provider these settings are for */
+    /** @var string module the settings are for: a provider ID or twofactor */
     protected $providerID;
 
     /** @var string Login of the user these settings are for */
     protected $user;
 
     /**
-     * @param string $module Name of the provider
+     * @param string $module a provider ID or twofactor for the settings of the main plugin
      * @param string $user User login
+     * @throws \RuntimeException when the attribute plugin is not available
      */
     public function __construct($module, $user)
     {
@@ -35,8 +36,9 @@ class Settings
     /**
      * Return a list of users that have settings for the given module
      *
-     * @param $module
+     * @param string $module a provider ID or twofactor
      * @return array|bool
+     * @throws \RuntimeException when the attribute plugin is not available
      */
     public static function findUsers($module)
     {

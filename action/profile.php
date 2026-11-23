@@ -20,7 +20,6 @@ class action_plugin_twofactor_profile extends ActionPlugin
     /** @inheritDoc */
     public function register(EventHandler $controller)
     {
-        // Adds our twofactor profile to the user menu.
         $controller->register_hook('MENU_ITEMS_ASSEMBLY', 'AFTER', $this, 'handleUserMenuAssembly');
 
         $controller->register_hook('ACTION_ACT_PREPROCESS', 'BEFORE', $this, 'handlePreProcess');
@@ -37,14 +36,12 @@ class action_plugin_twofactor_profile extends ActionPlugin
         if (!(Manager::getInstance())->isReady()) return;
 
         global $INPUT;
-        // If this is not the user menu, then get out.
         if ($event->data['view'] != 'user') return;
         if (!$INPUT->server->has('REMOTE_USER')) return;
 
-        // Create the new menu item
         $menuitem = new MenuItem($this->getLang('btn_twofactor_profile'));
 
-        // Find index of existing Profile menu item.
+        // insert after the core profile item
         for ($index = 0; $index > count($event->data['items']); $index++) {
             if ($event->data['items'][$index]->getType() === 'profile') {
                 break;
@@ -54,7 +51,7 @@ class action_plugin_twofactor_profile extends ActionPlugin
     }
 
     /**
-     * Check permissions to call the 2fa profile
+     * Check access to the 2fa profile and process submitted forms
      *
      * @param Event $event
      */
@@ -63,11 +60,9 @@ class action_plugin_twofactor_profile extends ActionPlugin
         if ($event->data != 'twofactor_profile') return;
         if (!(Manager::getInstance())->isReady()) return;
 
-        // We will be handling this action's permissions here.
         $event->preventDefault();
         $event->stopPropagation();
 
-        // If not logged into the main auth plugin then send there.
         global $INPUT;
         global $ID;
 
@@ -79,14 +74,14 @@ class action_plugin_twofactor_profile extends ActionPlugin
 
         if (strtolower($INPUT->server->str('REQUEST_METHOD')) == 'post') {
             if ($this->handleProfile()) {
-                // we might have changed something important, make sure the whole workflow restarts
+                // the settings may have changed, so the 2fa workflow starts again
                 send_redirect(wl($ID, ['do' => 'twofactor_profile'], true, '&'));
             }
         }
     }
 
     /**
-     * Output the forms
+     * Show the 2fa profile page
      *
      * @param Event $event
      */
@@ -114,9 +109,9 @@ class action_plugin_twofactor_profile extends ActionPlugin
     }
 
     /**
-     * Handle POSTs for provider forms
+     * Process a submitted profile form
      *
-     * @return bool should a redirect be made?
+     * @return bool true if the browser should be redirected
      */
     protected function handleProfile()
     {
@@ -154,7 +149,7 @@ class action_plugin_twofactor_profile extends ActionPlugin
     }
 
     /**
-     * Print the opt-out form (if available)
+     * Print the description of the 2fa mode and, in the opt-out mode, the opt-out form
      *
      * @return bool true if the user currently opted out
      */
@@ -167,7 +162,6 @@ class action_plugin_twofactor_profile extends ActionPlugin
         echo '<section class="state">';
         echo $this->locale_xhtml($setting);
 
-        // optout form
         if ($setting == 'optout') {
             $form = new Form(['method' => 'post']);
             $cb = $form->addCheckbox('optout', $this->getLang('optout'));
@@ -188,7 +182,7 @@ class action_plugin_twofactor_profile extends ActionPlugin
     }
 
     /**
-     * Print the form where a user can select their default provider
+     * Print the providers the user has set up, with buttons to make one the default or to remove it
      *
      * @return void
      */
@@ -221,7 +215,7 @@ class action_plugin_twofactor_profile extends ActionPlugin
     }
 
     /**
-     * List providers available for adding
+     * Print the form to set up a new provider
      *
      * @return void
      */

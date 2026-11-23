@@ -11,7 +11,10 @@ use dokuwiki\Form\InputElement;
  */
 class OtpField extends InputElement
 {
-    /** @inheritdoc */
+    /**
+     * @param string $name the field name
+     * @param string $label the label, the plugin's OTP label if empty
+     */
     public function __construct($name, $label = '')
     {
         if ($label === '') {

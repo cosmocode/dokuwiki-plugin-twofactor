@@ -11,15 +11,18 @@ use dokuwiki\plugin\twofactor\Provider;
 /**
  * DokuWiki Plugin twofactor (Action Component)
  *
+ * Asks for the second factor after login and removes the login on all entry points until the user passed it.
+ *
  * @license GPL 2 http://www.gnu.org/licenses/gpl-2.0.html
  */
 class action_plugin_twofactor_login extends ActionPlugin
 {
+    /**
+     * Name of the cookie that marks a browser as authenticated with the second factor
+     */
     public const TWOFACTOR_COOKIE = '2FA' . DOKU_COOKIE;
 
-    /**
-     * Registers the event handlers.
-     */
+    /** @inheritDoc */
     public function register(EventHandler $controller)
     {
         // check 2fa requirements and either move to profile or login handling
@@ -32,7 +35,6 @@ class action_plugin_twofactor_login extends ActionPlugin
             Manager::EVENT_PRIORITY
         );
 
-        // display login form
         $controller->register_hook(
             'TPL_ACT_UNKNOWN',
             'BEFORE',
@@ -66,7 +68,7 @@ class action_plugin_twofactor_login extends ActionPlugin
 
         global $INPUT;
 
-        // already in a 2fa login?
+        // code submitted with the 2fa login form
         if ($event->data === 'twofactor_login') {
             if (
                 $this->verify(
@@ -78,7 +80,7 @@ class action_plugin_twofactor_login extends ActionPlugin
                 $event->data = 'show';
                 return;
             }
-            // show form
+            // wrong code, show the form again
             $event->preventDefault();
             return;
         }
@@ -89,13 +91,12 @@ class action_plugin_twofactor_login extends ActionPlugin
             return;
         }
 
-        // authed already, continue
         if ($this->isAuthed()) {
             return;
         }
 
         if (count($manager->getUserProviders())) {
-            // user has already 2fa set up - they need to authenticate before anything else
+            // the user has set up 2fa and must enter a code before anything else
             $event->data = 'twofactor_login';
             $event->preventDefault();
             $event->stopPropagation();
@@ -103,12 +104,9 @@ class action_plugin_twofactor_login extends ActionPlugin
         }
 
         if ($manager->isRequired()) {
-            // 2fa is required - they need to set it up now
-            // this will be handled by action/profile.php
+            // 2fa is required, action/profile.php asks the user to set it up
             $event->data = 'twofactor_profile';
         }
-
-        // all good. proceed
     }
 
     /**
@@ -151,24 +149,24 @@ class action_plugin_twofactor_login extends ActionPlugin
 
         if ($this->getConf('optinout') !== 'mandatory' && empty(Manager::getInstance()->getUserProviders())) return;
 
-        // allow API access without 2fa when using token auth
+        // token logins skip 2fa on the API, and on all entry points with allowTokenAuth
         if (in_array($script, ['xmlrpc.php', 'jsonrpc.php'], true) || $this->getConf('allowTokenAuth')) {
             if ($this->hasValidTokenAuth()) return;
         }
 
-        // temporarily remove user info from environment
+        // remove the login for this request only
         $INPUT->server->remove('REMOTE_USER');
         unset($_SESSION[DOKU_COOKIE]['auth']);
         unset($GLOBALS['USERINFO']);
     }
 
     /**
-     * Has the user already authenticated with the second factor?
+     * Check if the user has passed the second factor or comes from a trusted network
+     *
      * @return bool
      */
     protected function isAuthed()
     {
-        // if we trust the IP, we don't need 2fa and consider the user authed automatically
         $ip = clientIP(true);
         foreach ((array)$this->getConf('trustedNetworks') as $network) {
             if (Ip::ipMatches($ip, $network)) return true;
@@ -189,7 +187,7 @@ class action_plugin_twofactor_login extends ActionPlugin
     }
 
     /**
-     * Get sticky value from standard cookie
+     * Check if the user chose to stay logged in
      *
      * @return bool
      */
@@ -203,7 +201,7 @@ class action_plugin_twofactor_login extends ActionPlugin
     }
 
     /**
-     * Deletes the cookie
+     * Delete the 2fa cookie
      *
      * @return void
      */
@@ -223,10 +221,13 @@ class action_plugin_twofactor_login extends ActionPlugin
     }
 
     /**
-     * Verify a given code
+     * Verify a code and mark the browser as authenticated with the second factor
      *
+     * @param string $code
+     * @param string $providerID
+     * @param bool $sticky keep the cookie for three months instead of the browser session
      * @return bool
-     * @throws Exception
+     * @throws Exception when the user has not set up the provider
      */
     protected function verify($code, $providerID, $sticky)
     {
@@ -237,11 +238,10 @@ class action_plugin_twofactor_login extends ActionPlugin
 
         $provider = (Manager::getInstance())->getUserProvider($providerID);
 
-        // store cookie
         $hash = $this->cookieHash($provider);
         $data = base64_encode(serialize([$providerID, $hash, time()]));
         $cookieDir = empty($conf['cookiedir']) ? DOKU_REL : $conf['cookiedir'];
-        $time = $sticky ? (time() + 60 * 60 * 24 * 30 * 3) : 0; //three months on sticky login
+        $time = $sticky ? (time() + 60 * 60 * 24 * 30 * 3) : 0;
         setcookie(self::TWOFACTOR_COOKIE, $data, [
             'expires' => $time,
             'path' => $cookieDir,
@@ -271,9 +271,9 @@ class action_plugin_twofactor_login extends ActionPlugin
     }
 
     /**
-     * Check if the user has a valid auth token. We might skip 2fa for them.
+     * Check if the request contains a valid API token
      *
-     * This duplicates code from auth_tokenlogin() until DokuWiki has a proper mechanism to access the token
+     * The token lookup duplicates auth_tokenlogin(), because core does not provide access to the token.
      *
      * @return bool
      */
@@ -281,7 +281,6 @@ class action_plugin_twofactor_login extends ActionPlugin
     {
         $headers = [];
 
-        // try to get the headers from Apache
         if (function_exists('getallheaders')) {
             $headers = getallheaders();
             if (is_array($headers)) {
@@ -289,7 +288,7 @@ class action_plugin_twofactor_login extends ActionPlugin
             }
         }
 
-        // get the headers from $_SERVER
+        // fallback when getallheaders() is not available
         if (!$headers) {
             foreach ($_SERVER as $key => $value) {
                 if (str_starts_with($key, 'HTTP_')) {
@@ -298,20 +297,17 @@ class action_plugin_twofactor_login extends ActionPlugin
             }
         }
 
-        // check authorization header
         if (isset($headers['authorization'])) {
             [$type, $token] = sexplode(' ', $headers['authorization'], 2);
-            if ($type !== 'Bearer') $token = ''; // not the token we want
+            if ($type !== 'Bearer') $token = '';
         }
 
-        // check x-dokuwiki-token header
         if (isset($headers['x-dokuwiki-token'])) {
             $token = $headers['x-dokuwiki-token'];
         }
 
         if (empty($token)) return false;
 
-        // check token
         try {
             JWT::validate($token);
         } catch (Exception) {
