@@ -1,0 +1,1 @@
+https://github.com/cosmocode/dokuwiki-plugin-attribute.git lib/plugins/attribute
