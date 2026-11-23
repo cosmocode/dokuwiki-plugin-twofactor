@@ -1,5 +1,6 @@
 <?php
 
+use dokuwiki\Ip;
 use dokuwiki\JWT;
 use dokuwiki\plugin\twofactor\Manager;
 use dokuwiki\plugin\twofactor\Provider;
@@ -164,11 +165,9 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
     protected function isAuthed()
     {
         // if we trust the IP, we don't need 2fa and consider the user authed automatically
-        if (
-            $this->getConf('trustedIPs') &&
-            preg_match('/' . $this->getConf('trustedIPs') . '/', clientIP(true))
-        ) {
-            return true;
+        $ip = clientIP(true);
+        foreach ((array)$this->getConf('trustedNetworks') as $network) {
+            if (Ip::ipMatches($ip, $network)) return true;
         }
 
         if (!isset($_COOKIE[self::TWOFACTOR_COOKIE])) return false;

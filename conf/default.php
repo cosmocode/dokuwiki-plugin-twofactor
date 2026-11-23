@@ -1,5 +1,5 @@
 <?php
 $conf["optinout"] = 'optin';
 $conf["useinternaluid"] = 1;
-$conf['trustedIPs'] = '';
+$conf['trustedNetworks'] = [];
 $conf['allowTokenAuth'] = 0;
