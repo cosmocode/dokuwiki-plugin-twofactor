@@ -141,18 +141,14 @@ class action_plugin_twofactor_login extends ActionPlugin
     public function handleInitDone(Event $event)
     {
         global $INPUT;
-        $script = basename($INPUT->server->str('SCRIPT_NAME'));
 
         if (!(Manager::getInstance())->isReady()) return;
-        if ($script == DOKU_SCRIPT) return;
+        if ($this->isCurrentScript(DOKU_SCRIPT)) return;
         if ($this->isAuthed()) return;
 
         if ($this->getConf('optinout') !== 'mandatory' && empty(Manager::getInstance()->getUserProviders())) return;
 
-        // token logins skip 2fa on the API, and on all entry points with allowTokenAuth
-        if (in_array($script, ['xmlrpc.php', 'jsonrpc.php'], true) || $this->getConf('allowTokenAuth')) {
-            if ($this->hasValidTokenAuth()) return;
-        }
+        if ($this->isTokenEndpoint() && $this->hasValidTokenAuth()) return;
 
         // remove the login for this request only
         $INPUT->server->remove('REMOTE_USER');
@@ -271,7 +267,36 @@ class action_plugin_twofactor_login extends ActionPlugin
     }
 
     /**
-     * Check if the request contains a valid API token
+     * Check if the current script is one of the endpoints where token logins skip the second factor
+     *
+     * @return bool
+     */
+    protected function isTokenEndpoint()
+    {
+        foreach ((array)$this->getConf('tokenEndpoints') as $endpoint) {
+            if ($this->isCurrentScript($endpoint)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Check if the current request runs the given script
+     *
+     * @param string $path path of the script, relative to the DokuWiki directory
+     * @return bool
+     */
+    protected function isCurrentScript($path)
+    {
+        global $INPUT;
+        $script = $INPUT->server->str('SCRIPT_FILENAME');
+        if ($script === '' || $path === '') return false;
+
+        $script = realpath($script);
+        return $script !== false && $script === realpath(DOKU_INC . ltrim($path, '/'));
+    }
+
+    /**
+     * Check if the request contains a valid API token of the logged in user
      *
      * The token lookup duplicates auth_tokenlogin(), because core does not provide access to the token.
      *
@@ -310,10 +335,13 @@ class action_plugin_twofactor_login extends ActionPlugin
         if (empty($token)) return false;
 
         try {
-            JWT::validate($token);
+            $jwt = JWT::validate($token);
         } catch (Exception) {
             return false;
         }
-        return true;
+
+        // core falls back to the session login when the token user is unknown
+        global $INPUT;
+        return $jwt->getUser() === $INPUT->server->str('REMOTE_USER');
     }
 }
