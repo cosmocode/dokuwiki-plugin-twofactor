@@ -142,7 +142,7 @@ abstract class Provider extends ActionPlugin
      */
     public function initSecret()
     {
-        $ga = new GoogleAuthenticator();
+        $ga = new TOTP();
         $secret = $ga->createSecret();
 
         $this->settings->set('secret', $secret);
@@ -170,7 +170,7 @@ abstract class Provider extends ActionPlugin
         $secret = $this->settings->get('secret');
         if (!$secret) throw new \Exception('No secret for provider ' . $this->getProviderID());
 
-        $ga = new GoogleAuthenticator();
+        $ga = new TOTP();
         return $ga->getCode($secret);
     }
 
@@ -189,9 +189,9 @@ abstract class Provider extends ActionPlugin
         $secret = $this->settings->get('secret');
         if (!$secret) throw new \RuntimeException('No secret for provider ' . $this->getProviderID());
 
-        $ga = new GoogleAuthenticator();
+        $ga = new TOTP();
         $laststep = (int)$this->settings->get('laststep', 0);
-        $step = $ga->verifyCode($secret, (string)$code, $this->getTolerance(), null, $laststep + 1);
+        $step = $ga->verifyCode($secret, (string)$code, $this->getTolerance(), $laststep + 1);
         if ($step !== false) {
             $this->settings->set('laststep', $step);
             return true;

@@ -7,3 +7,4 @@ authmod.php
 gateway.txt
 phpqrcode.php
 style.css
+GoogleAuthenticator.php
