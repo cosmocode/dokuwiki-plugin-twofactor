@@ -2,6 +2,7 @@
 
 namespace dokuwiki\plugin\twofactor;
 
+use dokuwiki\Extension\AuthPlugin;
 use dokuwiki\Extension\Event;
 use dokuwiki\Extension\Plugin;
 use dokuwiki\Form\Form;
@@ -46,6 +47,11 @@ class Manager extends Plugin
      */
     protected function __construct()
     {
+        global $auth;
+
+        // without an auth backend there is no login to protect
+        if (!$auth) return;
+
         $attribute = plugin_load('helper', 'attribute');
         if ($attribute === null) {
             msg('The attribute plugin is not available, 2fa disabled', -1);
@@ -141,8 +147,9 @@ class Manager extends Plugin
     public function getUser()
     {
         if ($this->user === null) {
-            global $INPUT;
-            $this->user = $INPUT->server->str('REMOTE_USER');
+            /** @var AuthPlugin $auth */
+            global $INPUT, $auth;
+            $this->user = $auth->cleanUser($INPUT->server->str('REMOTE_USER'));
         }
 
         if (!$this->user) {
@@ -161,10 +168,12 @@ class Manager extends Plugin
      */
     public function setUser($user)
     {
+        /** @var AuthPlugin $auth */
+        global $auth;
         if ($this->user) {
             throw new \RuntimeException('2fa user already set, cannot be changed');
         }
-        $this->user = $user;
+        $this->user = $auth->cleanUser($user);
     }
 
     /**
