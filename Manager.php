@@ -14,17 +14,17 @@ class Manager extends Plugin
     /**
      * Generally all our actions should run before all other plugins
      */
-    const EVENT_PRIORITY = -5000;
+    public const EVENT_PRIORITY = -5000;
 
     /**
      * Number of failed code verifications before the user is locked out
      */
-    const MAX_FAILURES = 5;
+    public const MAX_FAILURES = 5;
 
     /**
      * Seconds after the last failed code verification until the failure count resets
      */
-    const LOCK_TIME = 300;
+    public const LOCK_TIME = 300;
 
     /** @var Manager */
     protected static $instance;
@@ -101,7 +101,7 @@ class Manager extends Plugin
         if (!$this->ready) return false;
         try {
             $this->getUser();
-        } catch (\Exception $ignored) {
+        } catch (\Exception) {
             return false;
         }
 
@@ -222,9 +222,10 @@ class Manager extends Plugin
     public function getUserProviders($configured = true)
     {
         $list = $this->getAllProviders();
-        $list = array_filter($list, function ($provider) use ($configured) {
-            return $configured ? $provider->isConfigured() : !$provider->isConfigured();
-        });
+        $list = array_filter(
+            $list,
+            fn($provider) => $configured ? $provider->isConfigured() : !$provider->isConfigured()
+        );
 
         return $list;
     }
@@ -284,7 +285,6 @@ class Manager extends Plugin
      */
     protected function loadProviders()
     {
-        /** @var Provider[] providers */
         $this->providers = [];
         $event = new Event('PLUGIN_TWOFACTOR_PROVIDER_REGISTER', $this->providers);
         $event->advise_before(false);
@@ -346,7 +346,7 @@ class Manager extends Plugin
         $form = new Form(['method' => 'POST']);
 
         // avoid triggering 2fa for non-document requests (like missing images that get rewritten as page)
-        if($INPUT->server->has('HTTP_SEC_FETCH_DEST') && $INPUT->server->str('HTTP_SEC_FETCH_DEST') !== 'document'){
+        if ($INPUT->server->has('HTTP_SEC_FETCH_DEST') && $INPUT->server->str('HTTP_SEC_FETCH_DEST') !== 'document') {
             $form->addHTML('<p>Not a document request. Not initiating two factor auth</p>');
             return $form;
         }

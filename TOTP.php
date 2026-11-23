@@ -127,8 +127,8 @@ class TOTP
         $base32charsFlipped = array_flip($base32chars);
 
         $paddingCharCount = substr_count($secret, $base32chars[32]);
-        $allowedValues = array(6, 4, 3, 1, 0);
-        if (!in_array($paddingCharCount, $allowedValues)) {
+        $allowedValues = [6, 4, 3, 1, 0];
+        if (!in_array($paddingCharCount, $allowedValues, true)) {
             return false;
         }
         for ($i = 0; $i < 4; ++$i) {
@@ -141,8 +141,10 @@ class TOTP
         }
         $secret = str_replace('=', '', $secret);
         $secret = str_split($secret);
+
         $binaryString = '';
-        for ($i = 0; $i < count($secret); $i = $i + 8) {
+        $counter = count($secret);
+        for ($i = 0; $i < $counter; $i += 8) {
             $x = '';
             if (!in_array($secret[$i], $base32chars)) {
                 return false;
@@ -166,12 +168,12 @@ class TOTP
      */
     protected function getBase32LookupTable()
     {
-        return array(
+        return [
             'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', //  7
             'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', // 15
             'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', // 23
             'Y', 'Z', '2', '3', '4', '5', '6', '7', // 31
             '=',  // padding char
-        );
+        ];
     }
 }

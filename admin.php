@@ -1,5 +1,6 @@
 <?php
 
+use dokuwiki\Extension\AdminPlugin;
 use dokuwiki\Form\Form;
 use dokuwiki\plugin\twofactor\Manager;
 use dokuwiki\plugin\twofactor\Settings;
@@ -9,7 +10,7 @@ use dokuwiki\plugin\twofactor\Settings;
  *
  *  Allows to reset a user's twofactor data
  */
-class admin_plugin_twofactor extends DokuWiki_Admin_Plugin
+class admin_plugin_twofactor extends AdminPlugin
 {
     /** @var array currently active filters */
     protected $filter = [];
@@ -265,5 +266,4 @@ class admin_plugin_twofactor extends DokuWiki_Admin_Plugin
     {
         return array_slice($users, $start, $pagesize, true);
     }
-
 }

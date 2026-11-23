@@ -1,5 +1,7 @@
 <?php
 
+use dokuwiki\Extension\EventHandler;
+use dokuwiki\Extension\Event;
 use dokuwiki\Extension\ActionPlugin;
 use dokuwiki\Form\Form;
 use dokuwiki\plugin\twofactor\Manager;
@@ -16,7 +18,7 @@ use dokuwiki\plugin\twofactor\MenuItem;
 class action_plugin_twofactor_profile extends ActionPlugin
 {
     /** @inheritDoc */
-    public function register(Doku_Event_Handler $controller)
+    public function register(EventHandler $controller)
     {
         // Adds our twofactor profile to the user menu.
         $controller->register_hook('MENU_ITEMS_ASSEMBLY', 'AFTER', $this, 'handleUserMenuAssembly');
@@ -28,9 +30,9 @@ class action_plugin_twofactor_profile extends ActionPlugin
     /**
      * Add 2fa Menu Item
      *
-     * @param Doku_Event $event
+     * @param Event $event
      */
-    public function handleUserMenuAssembly(Doku_Event $event)
+    public function handleUserMenuAssembly(Event $event)
     {
         if (!(Manager::getInstance())->isReady()) return;
 
@@ -54,9 +56,9 @@ class action_plugin_twofactor_profile extends ActionPlugin
     /**
      * Check permissions to call the 2fa profile
      *
-     * @param Doku_Event $event
+     * @param Event $event
      */
-    public function handlePreProcess(Doku_Event $event)
+    public function handlePreProcess(Event $event)
     {
         if ($event->data != 'twofactor_profile') return;
         if (!(Manager::getInstance())->isReady()) return;
@@ -71,7 +73,7 @@ class action_plugin_twofactor_profile extends ActionPlugin
 
         if (!$INPUT->server->has('REMOTE_USER')) {
             $event->result = false;
-            send_redirect(wl($ID, array('do' => 'login'), true, '&'));
+            send_redirect(wl($ID, ['do' => 'login'], true, '&'));
             return;
         }
 
@@ -80,16 +82,15 @@ class action_plugin_twofactor_profile extends ActionPlugin
                 // we might have changed something important, make sure the whole workflow restarts
                 send_redirect(wl($ID, ['do' => 'twofactor_profile'], true, '&'));
             }
-
         }
     }
 
     /**
      * Output the forms
      *
-     * @param Doku_Event $event
+     * @param Event $event
      */
-    public function handleUnknownAction(Doku_Event $event)
+    public function handleUnknownAction(Event $event)
     {
         if ($event->data != 'twofactor_profile') return;
         if (!(Manager::getInstance())->isReady()) return;
@@ -270,6 +271,7 @@ class action_plugin_twofactor_profile extends ActionPlugin
         $form->setHiddenField('provider', $provider->getProviderID());
 
         $form->addFieldsetOpen($provider->getLabel());
+
         $provider->renderProfileForm($form);
 
         $form->addTagOpen('div')->addClass('buttons');
@@ -280,7 +282,4 @@ class action_plugin_twofactor_profile extends ActionPlugin
         $form->addFieldsetClose();
         echo $form->toHTML();
     }
-
 }
-
-

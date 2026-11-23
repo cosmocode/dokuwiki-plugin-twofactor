@@ -2,6 +2,8 @@
 
 namespace dokuwiki\plugin\twofactor;
 
+use dokuwiki\Extension\EventHandler;
+use dokuwiki\Extension\Event;
 use dokuwiki\Extension\ActionPlugin;
 use dokuwiki\Extension\AuthPlugin;
 use dokuwiki\Form\Form;
@@ -19,7 +21,7 @@ abstract class Provider extends ActionPlugin
     protected $providerID;
 
     /** @inheritdoc */
-    public function register(\Doku_Event_Handler $controller)
+    public function register(EventHandler $controller)
     {
         $controller->register_hook(
             'PLUGIN_TWOFACTOR_PROVIDER_REGISTER',
@@ -34,10 +36,10 @@ abstract class Provider extends ActionPlugin
     /**
      * Register this class as a twofactor provider
      *
-     * @param \Doku_Event $event
+     * @param Event $event
      * @return void
      */
-    public function registerSelf(\Doku_Event $event)
+    public function registerSelf(Event $event)
     {
         $event->data[$this->getProviderID()] = $this;
     }

@@ -1,5 +1,8 @@
 <?php
 
+use dokuwiki\Extension\ActionPlugin;
+use dokuwiki\Extension\EventHandler;
+use dokuwiki\Extension\Event;
 use dokuwiki\plugin\twofactor\Manager;
 
 /**
@@ -12,10 +15,10 @@ use dokuwiki\plugin\twofactor\Manager;
  * @license GPL 2 http://www.gnu.org/licenses/gpl-2.0.html
  * @author  Andreas Gohr <dokuwiki@cosmocode.de>
  */
-class action_plugin_twofactor_resendpwd extends \dokuwiki\Extension\ActionPlugin
+class action_plugin_twofactor_resendpwd extends ActionPlugin
 {
     /** @inheritDoc */
-    public function register(Doku_Event_Handler $controller)
+    public function register(EventHandler $controller)
     {
         $controller->register_hook(
             'ACTION_ACT_PREPROCESS',
@@ -40,11 +43,11 @@ class action_plugin_twofactor_resendpwd extends \dokuwiki\Extension\ActionPlugin
      * Event handler for ACTION_ACT_PREPROCESS
      *
      * @see https://www.dokuwiki.org/devel:events:ACTION_ACT_PREPROCESS
-     * @param Doku_Event $event Event object
+     * @param Event $event Event object
      * @param mixed $param optional parameter passed when event was registered
      * @return void
      */
-    public function handleActionPreProcess(Doku_Event $event, $param)
+    public function handleActionPreProcess(Event $event, $param)
     {
         if ($event->data !== 'resendpwd') return;
 
@@ -80,11 +83,11 @@ class action_plugin_twofactor_resendpwd extends \dokuwiki\Extension\ActionPlugin
      * This is executed only when we prevented the default action in handleActionPreProcess()
      *
      * @see https://www.dokuwiki.org/devel:events:TPL_ACT_UNKNOWN
-     * @param Doku_Event $event Event object
+     * @param Event $event Event object
      * @param mixed $param optional parameter passed when event was registered
      * @return void
      */
-    public function handleTplActUnknown(Doku_Event $event, $param)
+    public function handleTplActUnknown(Event $event, $param)
     {
         if ($event->data !== 'resendpwd') return;
         $event->stopPropagation();
@@ -110,4 +113,3 @@ class action_plugin_twofactor_resendpwd extends \dokuwiki\Extension\ActionPlugin
         echo '</div>';
     }
 }
-

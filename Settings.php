@@ -9,7 +9,6 @@ namespace dokuwiki\plugin\twofactor;
  */
 class Settings
 {
-
     /** @var \helper_plugin_attribute */
     protected $attribute;
 
@@ -39,7 +38,7 @@ class Settings
      * @param $module
      * @return array|bool
      */
-    static public function findUsers($module)
+    public static function findUsers($module)
     {
         /** @var \helper_plugin_attribute $attribute */
         $attribute = plugin_load('helper', 'attribute');
@@ -116,5 +115,4 @@ class Settings
     {
         return $this->attribute->purge($this->providerID, $this->user);
     }
-
 }

@@ -11,7 +11,6 @@ use dokuwiki\Form\InputElement;
  */
 class OtpField extends InputElement
 {
-
     /** @inheritdoc */
     public function __construct($name, $label = '')
     {
@@ -25,5 +24,4 @@ class OtpField extends InputElement
         $this->attr('inputmode', 'numeric');
         $this->useInput(false);
     }
-
 }

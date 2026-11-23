@@ -1,5 +1,8 @@
 <?php
 
+use dokuwiki\Extension\ActionPlugin;
+use dokuwiki\Extension\EventHandler;
+use dokuwiki\Extension\Event;
 use dokuwiki\Ip;
 use dokuwiki\JWT;
 use dokuwiki\plugin\twofactor\Manager;
@@ -10,14 +13,14 @@ use dokuwiki\plugin\twofactor\Provider;
  *
  * @license GPL 2 http://www.gnu.org/licenses/gpl-2.0.html
  */
-class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
+class action_plugin_twofactor_login extends ActionPlugin
 {
-    const TWOFACTOR_COOKIE = '2FA' . DOKU_COOKIE;
+    public const TWOFACTOR_COOKIE = '2FA' . DOKU_COOKIE;
 
     /**
      * Registers the event handlers.
      */
-    public function register(Doku_Event_Handler $controller)
+    public function register(EventHandler $controller)
     {
         // check 2fa requirements and either move to profile or login handling
         $controller->register_hook(
@@ -49,9 +52,9 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
     /**
      * Decide if any 2fa handling needs to be done for the current user
      *
-     * @param Doku_Event $event
+     * @param Event $event
      */
-    public function handleActionPreProcess(Doku_Event $event)
+    public function handleActionPreProcess(Event $event)
     {
         if ($event->data === 'resendpwd') {
             // this is completely handled in resendpwd.php
@@ -65,18 +68,19 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
 
         // already in a 2fa login?
         if ($event->data === 'twofactor_login') {
-            if ($this->verify(
-                $INPUT->str('2fa_code'),
-                $INPUT->str('2fa_provider'),
-                $this->isSticky()
-            )) {
+            if (
+                $this->verify(
+                    $INPUT->str('2fa_code'),
+                    $INPUT->str('2fa_provider'),
+                    $this->isSticky()
+                )
+            ) {
                 $event->data = 'show';
                 return;
-            } else {
-                // show form
-                $event->preventDefault();
-                return;
             }
+            // show form
+            $event->preventDefault();
+            return;
         }
 
         // clear cookie on logout
@@ -110,9 +114,9 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
     /**
      * Show a 2fa login screen
      *
-     * @param Doku_Event $event
+     * @param Event $event
      */
-    public function handleLoginDisplay(Doku_Event $event)
+    public function handleLoginDisplay(Event $event)
     {
         if ($event->data !== 'twofactor_login') return;
         $manager = Manager::getInstance();
@@ -134,9 +138,9 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
     /**
      * Remove user info from non-main entry points while we wait for 2fa
      *
-     * @param Doku_Event $event
+     * @param Event $event
      */
-    public function handleInitDone(Doku_Event $event)
+    public function handleInitDone(Event $event)
     {
         global $INPUT;
         $script = basename($INPUT->server->str('SCRIPT_NAME'));
@@ -148,7 +152,7 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
         if ($this->getConf('optinout') !== 'mandatory' && empty(Manager::getInstance()->getUserProviders())) return;
 
         // allow API access without 2fa when using token auth
-        if(in_array($script, ['xmlrpc.php', 'jsonrpc.php']) || $this->getConf('allowTokenAuth')) {
+        if (in_array($script, ['xmlrpc.php', 'jsonrpc.php'], true) || $this->getConf('allowTokenAuth')) {
             if ($this->hasValidTokenAuth()) return;
         }
 
@@ -179,7 +183,7 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
             $provider = (Manager::getInstance())->getUserProvider($providerID);
             if ($this->cookieHash($provider) !== $hash) return false;
             return true;
-        } catch (Exception $ignored) {
+        } catch (Exception) {
             return false;
         }
     }
@@ -209,7 +213,13 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
 
         $cookieDir = empty($conf['cookiedir']) ? DOKU_REL : $conf['cookiedir'];
         $time = time() - 60 * 60 * 24 * 365; // one year in the past
-        setcookie(self::TWOFACTOR_COOKIE, null, $time, $cookieDir, '', ($conf['securecookie'] && is_ssl()), true);
+        setcookie(self::TWOFACTOR_COOKIE, null, [
+            'expires' => $time,
+            'path' => $cookieDir,
+            'domain' => '',
+            'secure' => $conf['securecookie'] && is_ssl(),
+            'httponly' => true,
+        ]);
     }
 
     /**
@@ -232,7 +242,13 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
         $data = base64_encode(serialize([$providerID, $hash, time()]));
         $cookieDir = empty($conf['cookiedir']) ? DOKU_REL : $conf['cookiedir'];
         $time = $sticky ? (time() + 60 * 60 * 24 * 30 * 3) : 0; //three months on sticky login
-        setcookie(self::TWOFACTOR_COOKIE, $data, $time, $cookieDir, '', ($conf['securecookie'] && is_ssl()), true);
+        setcookie(self::TWOFACTOR_COOKIE, $data, [
+            'expires' => $time,
+            'path' => $cookieDir,
+            'domain' => '',
+            'secure' => $conf['securecookie'] && is_ssl(),
+            'httponly' => true,
+        ]);
 
         return true;
     }
@@ -245,7 +261,7 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
      */
     protected function cookieHash($provider)
     {
-        return sha1(join("\n", [
+        return sha1(implode("\n", [
             $provider->getProviderID(),
             (Manager::getInstance())->getUser(),
             $provider->getSecret(),
@@ -276,7 +292,7 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
         // get the headers from $_SERVER
         if (!$headers) {
             foreach ($_SERVER as $key => $value) {
-                if (substr($key, 0, 5) === 'HTTP_') {
+                if (str_starts_with($key, 'HTTP_')) {
                     $headers[strtolower(substr($key, 5))] = $value;
                 }
             }
@@ -298,7 +314,7 @@ class action_plugin_twofactor_login extends DokuWiki_Action_Plugin
         // check token
         try {
             JWT::validate($token);
-        } catch (Exception $e) {
+        } catch (Exception) {
             return false;
         }
         return true;
