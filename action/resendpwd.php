@@ -61,7 +61,7 @@ class action_plugin_twofactor_resendpwd extends \dokuwiki\Extension\ActionPlugin
 
         $code = $INPUT->post->str('2fa_code');
         $providerID = $INPUT->post->str('2fa_provider');
-        if ($code && $manager->verifyCode($code, $providerID)) {
+        if ($code && $manager->verifyCode($code, $providerID, false)) {
             // all is good, don't interrupt
             Manager::destroyInstance(); // remove our instance so login.php can create a new one
             return;

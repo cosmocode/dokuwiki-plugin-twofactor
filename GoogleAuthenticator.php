@@ -125,10 +125,11 @@ class GoogleAuthenticator
      * @param string   $code
      * @param int      $discrepancy      This is the allowed time drift in 30 second units (8 means 4 minutes before or after)
      * @param int|null $currentTimeSlice time slice if we want use other that time()
+     * @param int      $minTimeSlice     codes from earlier time slices are rejected
      *
-     * @return bool
+     * @return int|false the matched time slice or false if the code is not correct
      */
-    public function verifyCode($secret, $code, $discrepancy = 1, $currentTimeSlice = null)
+    public function verifyCode($secret, $code, $discrepancy = 1, $currentTimeSlice = null, $minTimeSlice = 0)
     {
         if ($currentTimeSlice === null) {
             $currentTimeSlice = floor(time() / 30);
@@ -139,9 +140,13 @@ class GoogleAuthenticator
         }
 
         for ($i = -$discrepancy; $i <= $discrepancy; ++$i) {
-            $calculatedCode = $this->getCode($secret, $currentTimeSlice + $i);
+            $timeSlice = (int)$currentTimeSlice + $i;
+            if ($timeSlice < $minTimeSlice) {
+                continue;
+            }
+            $calculatedCode = $this->getCode($secret, $timeSlice);
             if ($this->timingSafeEquals($calculatedCode, $code)) {
-                return true;
+                return $timeSlice;
             }
         }
 

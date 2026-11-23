@@ -16,6 +16,16 @@ class Manager extends Plugin
      */
     const EVENT_PRIORITY = -5000;
 
+    /**
+     * Number of failed code verifications before the user is locked out
+     */
+    const MAX_FAILURES = 5;
+
+    /**
+     * Seconds after the last failed code verification until the failure count resets
+     */
+    const LOCK_TIME = 300;
+
     /** @var Manager */
     protected static $instance;
 
@@ -286,17 +296,33 @@ class Manager extends Plugin
     /**
      * Verify a given code
      *
+     * With the limit, MAX_FAILURES failed attempts lock the user out until LOCK_TIME seconds after the last failure.
+     *
+     * @param string $code
+     * @param string $providerID
+     * @param bool $limit apply the attempt limit
      * @return bool
-     * @throws \Exception
+     * @throws \Exception when the user has not set up the provider
      */
-    public function verifyCode($code, $providerID)
+    public function verifyCode($code, $providerID, $limit = true)
     {
         if (!$code) return false;
         if (!$providerID) return false;
         $provider = $this->getUserProvider($providerID);
-        $ok = $provider->checkCode($code);
-        if (!$ok) return false;
+        if (!$limit) return $provider->checkCode($code);
 
+        $settings = new Settings('twofactor', $this->getUser());
+        [$count, $last] = $settings->get('failures', [0, 0]);
+        if ($last < time() - self::LOCK_TIME) $count = 0;
+        if ($count >= self::MAX_FAILURES) {
+            msg($this->getLang('locked'), -1);
+            return false;
+        }
+
+        // count before the check to limit parallel requests
+        $settings->set('failures', [$count + 1, time()]);
+        if (!$provider->checkCode($code)) return false;
+        $settings->delete('failures');
         return true;
     }
 

@@ -177,10 +177,12 @@ abstract class Provider extends ActionPlugin
     /**
      * Check the given code
      *
+     * Each code is accepted only once. Codes from the time step of the last accepted code or earlier are rejected.
+     *
      * @param string $code
      * @param bool $usermessage should a message about the failed code be shown to the user?
      * @return bool
-     * @throws \RuntimeException when no code can be created
+     * @throws \RuntimeException when the provider has no secret
      */
     public function checkCode($code, $usermessage = true)
     {
@@ -188,11 +190,17 @@ abstract class Provider extends ActionPlugin
         if (!$secret) throw new \RuntimeException('No secret for provider ' . $this->getProviderID());
 
         $ga = new GoogleAuthenticator();
-        $ok = $ga->verifyCode($secret, $code, $this->getTolerance());
-        if (!$ok && $usermessage) {
+        $laststep = (int)$this->settings->get('laststep', 0);
+        $step = $ga->verifyCode($secret, (string)$code, $this->getTolerance(), null, $laststep + 1);
+        if ($step !== false) {
+            $this->settings->set('laststep', $step);
+            return true;
+        }
+
+        if ($usermessage) {
             msg((Manager::getInstance())->getLang('codefail'), -1);
         }
-        return $ok;
+        return false;
     }
 
     /**

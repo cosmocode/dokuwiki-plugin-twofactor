@@ -13,6 +13,7 @@ $lang['btn_setup'] = 'Setup';
 $lang['otp'] = 'Your Login Code';
 
 $lang['codefail'] = 'The entered code was incorrect or expired';
+$lang['locked'] = 'Too many incorrect codes. Please wait a few minutes and try again.';
 
 $lang['menu'] = 'Two-Factor Admin';
 $lang['user_id']     = 'User';
