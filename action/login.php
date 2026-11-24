@@ -249,6 +249,7 @@ class action_plugin_twofactor_login extends ActionPlugin
             'domain' => '',
             'secure' => $conf['securecookie'] && is_ssl(),
             'httponly' => true,
+            'samesite' => $conf['samesitecookie'],
         ]);
     }
 
@@ -280,6 +281,7 @@ class action_plugin_twofactor_login extends ActionPlugin
             'domain' => '',
             'secure' => $conf['securecookie'] && is_ssl(),
             'httponly' => true,
+            'samesite' => $conf['samesitecookie'],
         ]);
 
         return true;
