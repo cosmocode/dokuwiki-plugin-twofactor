@@ -49,9 +49,7 @@ class CookieTest extends DokuWikiTest
         $login = plugin_load('action', 'twofactor_login');
         $provider = Manager::getInstance()->getUserProvider(TestProvider::ID);
         $hash = $this->callInaccessibleMethod($login, 'cookieHash', [$provider, $issued]);
-        $_COOKIE[\action_plugin_twofactor_login::TWOFACTOR_COOKIE] = base64_encode(
-            serialize([TestProvider::ID, $hash, $issued])
-        );
+        $_COOKIE[\action_plugin_twofactor_login::TWOFACTOR_COOKIE] = TestProvider::ID . "|$issued|$hash";
     }
 
     /**
@@ -87,10 +85,39 @@ class CookieTest extends DokuWikiTest
     public function testChangedIssueTime()
     {
         $this->setCookie(time() - 120);
-        $data = unserialize(base64_decode($_COOKIE[\action_plugin_twofactor_login::TWOFACTOR_COOKIE]));
-        $data[2] = time() - 60;
-        $_COOKIE[\action_plugin_twofactor_login::TWOFACTOR_COOKIE] = base64_encode(serialize($data));
+        $data = explode('|', $_COOKIE[\action_plugin_twofactor_login::TWOFACTOR_COOKIE]);
+        $data[1] = time() - 60;
+        $_COOKIE[\action_plugin_twofactor_login::TWOFACTOR_COOKIE] = implode('|', $data);
 
+        $this->assertFalse($this->isAuthed());
+    }
+
+    /**
+     * Malformed cookie values
+     *
+     * @return array[]
+     */
+    public function provideMalformedCookies()
+    {
+        return [
+            'array' => [['x']],
+            'empty' => [''],
+            'no separator' => ['twofactortest'],
+            'time not a number' => ['twofactortest|x|abc'],
+            'unknown provider' => ['unknown|' . time() . '|abc'],
+            'empty provider' => ['|' . time() . '|abc'],
+        ];
+    }
+
+    /**
+     * Check that malformed cookies are rejected without errors
+     *
+     * @dataProvider provideMalformedCookies
+     * @param mixed $cookie
+     */
+    public function testMalformedCookie($cookie)
+    {
+        $_COOKIE[\action_plugin_twofactor_login::TWOFACTOR_COOKIE] = $cookie;
         $this->assertFalse($this->isAuthed());
     }
 

@@ -202,16 +202,15 @@ class action_plugin_twofactor_login extends ActionPlugin
             if (Ip::ipMatches($ip, $network)) return true;
         }
 
-        if (!isset($_COOKIE[self::TWOFACTOR_COOKIE])) return false;
-        $data = unserialize(base64_decode($_COOKIE[self::TWOFACTOR_COOKIE]), ['allowed_classes' => false]);
-        if (!is_array($data)) return false;
-        [$providerID, $hash, $issued] = $data;
-        if (!is_int($issued) || $issued > time() || $issued < time() - self::COOKIE_LIFETIME) return false;
+        $cookie = $_COOKIE[self::TWOFACTOR_COOKIE] ?? null;
+        if (!is_string($cookie)) return false;
+        [$providerID, $issued, $hash] = sexplode('|', $cookie, 3, '');
+        $issued = (int)$issued;
+        if ($issued > time() || $issued < time() - self::COOKIE_LIFETIME) return false;
 
         try {
             $provider = (Manager::getInstance())->getUserProvider($providerID);
-            if ($this->cookieHash($provider, $issued) !== $hash) return false;
-            return true;
+            return hash_equals($this->cookieHash($provider, $issued), $hash);
         } catch (Exception) {
             return false;
         }
@@ -271,7 +270,7 @@ class action_plugin_twofactor_login extends ActionPlugin
 
         $issued = time();
         $hash = $this->cookieHash($provider, $issued);
-        $data = base64_encode(serialize([$providerID, $hash, $issued]));
+        $data = implode('|', [$providerID, $issued, $hash]);
         $cookieDir = empty($conf['cookiedir']) ? DOKU_REL : $conf['cookiedir'];
         $time = $sticky ? ($issued + self::COOKIE_LIFETIME) : 0;
         setcookie(self::TWOFACTOR_COOKIE, $data, [
