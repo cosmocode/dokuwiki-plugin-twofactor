@@ -54,8 +54,8 @@ class TOTPTest extends DokuWikiTest
     public function testCreateSecret()
     {
         $ga = new TOTP();
-        $this->assertMatchesRegularExpression('/^[A-Z2-7]{16}$/', $ga->createSecret());
-        $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $ga->createSecret(32));
+        $this->assertMatchesRegularExpression('/^[A-Z2-7]{32}$/', $ga->createSecret());
+        $this->assertMatchesRegularExpression('/^[A-Z2-7]{16}$/', $ga->createSecret(16));
         $this->assertNotSame($ga->createSecret(), $ga->createSecret());
     }
 

@@ -29,7 +29,7 @@ class TOTP
      * @return string the base32 encoded secret
      * @throws \Exception when the length is out of range
      */
-    public function createSecret($secretLength = 16)
+    public function createSecret($secretLength = 32)
     {
         $validChars = $this->getBase32LookupTable();
 
