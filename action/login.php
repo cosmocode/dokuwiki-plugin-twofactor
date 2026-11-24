@@ -157,11 +157,12 @@ class action_plugin_twofactor_login extends ActionPlugin
     {
         global $INPUT;
 
-        if (!(Manager::getInstance())->isReady()) return;
+        $manager = Manager::getInstance();
+        if (!$manager->isReady()) return;
         if ($this->isCurrentScript(DOKU_SCRIPT)) return;
         if ($this->isAuthed()) return;
 
-        if ($this->getConf('optinout') !== 'mandatory' && empty(Manager::getInstance()->getUserProviders())) return;
+        if (!$manager->isRequired() && empty($manager->getUserProviders())) return;
 
         if ($this->isTokenEndpoint() && $this->hasValidTokenAuth()) return;
 
