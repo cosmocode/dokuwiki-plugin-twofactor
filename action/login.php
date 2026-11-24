@@ -247,7 +247,7 @@ class action_plugin_twofactor_login extends ActionPlugin
             'expires' => $time,
             'path' => $cookieDir,
             'domain' => '',
-            'secure' => $conf['securecookie'] && is_ssl(),
+            'secure' => $conf['securecookie'] && Ip::isSsl(),
             'httponly' => true,
             'samesite' => $conf['samesitecookie'],
         ]);
@@ -279,7 +279,7 @@ class action_plugin_twofactor_login extends ActionPlugin
             'expires' => $time,
             'path' => $cookieDir,
             'domain' => '',
-            'secure' => $conf['securecookie'] && is_ssl(),
+            'secure' => $conf['securecookie'] && Ip::isSsl(),
             'httponly' => true,
             'samesite' => $conf['samesitecookie'],
         ]);
