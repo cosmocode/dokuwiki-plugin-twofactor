@@ -333,13 +333,13 @@ class Manager extends Plugin
      * @param string $providerID
      * @param bool $limit apply the attempt limit
      * @return bool
-     * @throws \Exception when the user has not set up the provider
      */
     public function verifyCode($code, $providerID, $limit = true)
     {
         if (!$code) return false;
-        if (!$providerID) return false;
-        $provider = $this->getUserProvider($providerID);
+        $providers = $this->getUserProviders();
+        if (!isset($providers[$providerID])) return false;
+        $provider = $providers[$providerID];
         if (!$limit) return $provider->checkCode($code);
 
         $settings = new Settings('twofactor', $this->getUser());

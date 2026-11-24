@@ -70,11 +70,12 @@ class CodeFormTest extends DokuWikiTest
             'POST with token' => [['2fa_provider' => TestProvider::ID, 'sectok' => true], [], true],
             'GET with token' => [['sectok' => true], ['2fa_provider' => TestProvider::ID], false],
             'POST without token' => [['2fa_provider' => TestProvider::ID], [], false],
+            'unknown provider' => [['2fa_provider' => 'unknown', 'sectok' => true], [], false],
         ];
     }
 
     /**
-     * Check that a correct code is only accepted by POST and with a valid token
+     * Check that a correct code is only accepted by POST, with a valid token and for a set up provider
      *
      * @dataProvider provideRequests
      * @param array $post POST parameters, the code is added to the parameters that contain the provider

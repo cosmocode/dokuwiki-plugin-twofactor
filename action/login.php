@@ -259,7 +259,6 @@ class action_plugin_twofactor_login extends ActionPlugin
      * @param string $providerID
      * @param bool $sticky keep the cookie for three months instead of the browser session
      * @return bool
-     * @throws Exception when the user has not set up the provider
      */
     protected function verify($code, $providerID, $sticky)
     {
