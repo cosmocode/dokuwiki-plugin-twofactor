@@ -99,4 +99,15 @@ class CodeFormTest extends DokuWikiTest
         $this->assertSame($accepted ? 'show' : 'twofactor_login', $event->data);
         $this->assertSame($accepted, $event->mayRunDefault());
     }
+
+    /**
+     * Check that a user without provider gets the normal page
+     */
+    public function testUserWithoutProvider()
+    {
+        (new Settings(TestProvider::ID, 'testuser'))->purge();
+
+        $event = $this->submit();
+        $this->assertTrue($event->mayRunDefault());
+    }
 }

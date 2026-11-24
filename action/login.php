@@ -84,7 +84,7 @@ class action_plugin_twofactor_login extends ActionPlugin
         global $INPUT;
 
         // code submitted with the 2fa login form
-        if ($event->data === 'twofactor_login') {
+        if ($event->data === 'twofactor_login' && count($manager->getUserProviders())) {
             if (
                 checkSecurityToken() &&
                 $this->verify(
