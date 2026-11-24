@@ -86,9 +86,10 @@ class action_plugin_twofactor_login extends ActionPlugin
         // code submitted with the 2fa login form
         if ($event->data === 'twofactor_login') {
             if (
+                checkSecurityToken() &&
                 $this->verify(
-                    $INPUT->str('2fa_code'),
-                    $INPUT->str('2fa_provider'),
+                    $INPUT->post->str('2fa_code'),
+                    $INPUT->post->str('2fa_provider'),
                     $this->isSticky()
                 )
             ) {
