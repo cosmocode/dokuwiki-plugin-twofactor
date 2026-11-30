@@ -36,7 +36,7 @@ class CodeFormTest extends DokuWikiTest
 
         global $INPUT;
         $INPUT->server->set('REMOTE_USER', 'testuser');
-        session_id('twofactortest');
+        if (!session_id()) session_id('twofactortest');
     }
 
     /** @inheritdoc */
